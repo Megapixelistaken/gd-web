@@ -103,11 +103,39 @@ export function createRelay(upstreamFetch = fetch) {
         return text(502, 'upstream error: ' + e.message + '\\n');
       }
 
+      const responseContentType = res.headers.get('Content-Type') || 'application/octet-stream';
+      const responseContentLength = res.headers.get('Content-Length');
+      let responsePreview = null;
+
+      // Log a short preview only for small, text-based GD API responses.
+      // Never log arbitrary responses or large level payloads.
+      const isDiagnosticEndpoint = /\\/(?:getGJDailyLevel|getGJLevels21)\\.php$/i.test(target?.pathname || '');
+      const declaredLength = responseContentLength === null ? null : Number(responseContentLength);
+      if (isDiagnosticEndpoint && responseContentType.toLowerCase().includes('text') &&
+          declaredLength !== null && Number.isFinite(declaredLength) &&
+          declaredLength >= 0 && declaredLength <= 16384) {
+        try {
+          responsePreview = (await res.clone().text()).slice(0, 100);
+        } catch {
+          responsePreview = '[preview unavailable]';
+        }
+      }
+
+      console.info(JSON.stringify({
+        event: 'gd_relay_response_details',
+        request_id: requestId,
+        target_path: target?.pathname || null,
+        response_status: res.status,
+        response_content_type: responseContentType,
+        response_content_length: responseContentLength,
+        response_preview: responsePreview,
+      }));
       console.info(JSON.stringify({ event: 'gd_relay_request_complete', request_id: requestId, status: res.status, target_host: target?.hostname || null, duration_ms: Date.now() - startedAt }));
+
       const headers = new Headers(CORS);
-      headers.set('Content-Type', res.headers.get('Content-Type') || 'application/octet-stream');
-      const len = res.headers.get('Content-Length');
-      if (len) headers.set('Content-Length', len);
+      headers.set('Content-Type', responseContentType);
+      // Do not forward Content-Length: upstream fetch implementations may transparently
+      // decompress the body, making the original length incorrect for the forwarded stream.
       return new Response(res.body, {status: res.status, headers});
     },
   };
