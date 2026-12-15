@@ -18,12 +18,12 @@ async function loadProxies() {
     listRequest = (async () => {
       const response = await fetch(downloadUrl, { headers: { 'Accept': 'text/plain' } });
       if (!response.ok) throw new Error('Webshare proxy list download failed (' + response.status + ')');
-      const lines = (await response.text()).split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+      const lines = (await response.text()).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       const parsed = lines.map(line => {
-        const match = line.match(/^([^:]+):(\\d+):([^:]+):(.+)$/);
+        const match = line.match(/^([^:]+):(\d+):([^:]+):(.+)$/):(\\d+):([^:]+):(.+)$/);
         if (!match) return null;
         const [, host, port, username, password] = match;
-        if (!/^\\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
+        if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
         return { host, port, username, password };
       }).filter(Boolean);
       if (!parsed.length) throw new Error('Webshare returned no usable proxy entries');
