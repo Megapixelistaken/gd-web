@@ -58,9 +58,14 @@ The Vercel relay updates on every push to the gd-web repo.
 
 ### Optional Webshare upstream proxies (Vercel only)
 
-The Vercel relay can optionally send its upstream Geometry Dash requests through your Webshare HTTP proxy list.
-In the Vercel project settings, add an Environment Variable named `WEBSHARE_PROXY_LIST_URL` and set its value to
-Webshare's private proxy-list download URL. Keep this value private; do not commit it to Git or put it in browser code.
-Redeploy after adding or changing the variable. If it is not set, the Vercel relay uses its normal direct connection.
-The relay refreshes the list periodically and rotates between listed proxies. The downloaded list must use
-Webshare's documented `ip:port:username:password` format.
+The Vercel relay can optionally send upstream Geometry Dash requests through your Webshare HTTP proxy list.
+Configure these Vercel Environment Variables:
+
+- `WEBSHARE_API_KEY`: an API key created in your Webshare dashboard.
+- `WEBSHARE_PLAN_ID`: optional; set this to the plan ID if you need to select a specific proxy plan.
+
+The relay calls Webshare's authenticated Proxy List API using `Authorization: Token ...`, reads the paginated JSON response in direct mode, and caches the proxy entries for five minutes. It rotates between the returned proxies for upstream requests. The API key must remain in Vercel environment variables; never commit it or put it in browser code.
+
+Remove the old `WEBSHARE_PROXY_LIST_URL` variable after configuring the new variables. Redeploy after changing environment variables. If `WEBSHARE_API_KEY` is not set, the relay uses its normal direct connection.
+
+Webshare API reference: https://apidocs.webshare.io/proxy-list/list
