@@ -55,3 +55,12 @@ your own relay instead; `?relay=` (empty) goes back to the built-in ones.
 
 To publish the site and its Cloudflare relay: `cd pages-root && npx wrangler pages deploy ../webport-site --project-name gd-webport --branch main`.
 The Vercel relay updates on every push to the gd-web repo.
+
+### Optional Webshare upstream proxies (Vercel only)
+
+The Vercel relay can optionally send its upstream Geometry Dash requests through your Webshare HTTP proxy list.
+In the Vercel project settings, add an Environment Variable named `WEBSHARE_PROXY_LIST_URL` and set its value to
+Webshare's private proxy-list download URL. Keep this value private; do not commit it to Git or put it in browser code.
+Redeploy after adding or changing the variable. If it is not set, the Vercel relay uses its normal direct connection.
+The relay refreshes the list periodically and rotates between listed proxies. The downloaded list must use
+Webshare's documented `ip:port:username:password` format.
