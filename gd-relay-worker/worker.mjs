@@ -73,7 +73,7 @@ export function createRelay(upstreamFetch = fetch) {
         });
       } else {
         const id = songId(url);
-        res = await fetch(url, {headers: {'User-Agent': ''}, redirect: 'follow'});
+        res = await upstreamFetch(url, {headers: {'User-Agent': ''}, redirect: 'follow'});
         if (id) {
           for (const u of await songUrls(id, upstreamFetch)) {
             res = await upstreamFetch(u, {headers: {'User-Agent': ''}});
