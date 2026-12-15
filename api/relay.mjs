@@ -1,10 +1,9 @@
-// Vercel-hosted GD relay. If WEBSHARE_PROXY_LIST_URL is configured, upstream
-// requests use one of the private Webshare HTTP proxies. The download URL is a
-// credential: keep it in Vercel Environment Variables, never in source control.
+// Vercel-hosted GD relay. Webshare credentials are read only from Vercel env vars.
 import { ProxyAgent } from 'undici';
 import { createRelay } from '../gd-relay-worker/worker.mjs';
 
-const downloadUrl = process.env.WEBSHARE_PROXY_LIST_URL;
+const webshareApiKey = process.env.WEBSHARE_API_KEY;
+const websharePlanId = process.env.WEBSHARE_PLAN_ID;
 let cachedProxies = [];
 let cacheExpiresAt = 0;
 let listRequest = null;
@@ -12,23 +11,51 @@ let nextProxy = 0;
 const agents = new Map();
 
 async function loadProxies() {
-  if (!downloadUrl) return [];
+  if (!webshareApiKey) return [];
   if (cachedProxies.length && Date.now() < cacheExpiresAt) return cachedProxies;
   if (!listRequest) {
     listRequest = (async () => {
-      const response = await fetch(downloadUrl, { headers: { 'Accept': 'text/plain' } });
-      if (!response.ok) throw new Error('Webshare proxy list download failed (' + response.status + ')');
-      const lines = (await response.text()).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-      const parsed = lines.map(line => {
-        const match = line.match(/^([^:]+):(\d+):([^:]+):(.+)$/);
-        if (!match) return null;
-        const [, host, port, username, password] = match;
-        if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
-        return { host, port, username, password };
-      }).filter(Boolean);
-      if (!parsed.length) throw new Error('Webshare returned no usable proxy entries');
-      cachedProxies = parsed;
+      const proxies = [];
+      let pageUrl = new URL('https://proxy.webshare.io/api/v2/proxy/list/');
+      pageUrl.searchParams.set('mode', 'direct');
+      pageUrl.searchParams.set('page', '1');
+      pageUrl.searchParams.set('page_size', '100');
+      if (websharePlanId) pageUrl.searchParams.set('plan_id', websharePlanId);
+
+      // Follow Webshare pagination, but never forward the API key to an unexpected host.
+      while (pageUrl) {
+        if (pageUrl.hostname !== 'proxy.webshare.io' ||
+            !pageUrl.pathname.startsWith('/api/v2/proxy/list/')) {
+          throw new Error('Webshare returned an unexpected pagination URL');
+        }
+        const response = await fetch(pageUrl, {
+          headers: { 'Authorization': 'Token ' + webshareApiKey, 'Accept': 'application/json' },
+        });
+        if (!response.ok) {
+          throw new Error('Webshare Proxy List API failed (' + response.status + ')');
+        }
+        const data = await response.json();
+        if (!Array.isArray(data.results)) {
+          throw new Error('Webshare Proxy List API returned an unexpected response');
+        }
+        for (const item of data.results) {
+          if (!item || item.valid === false || !item.proxy_address || !item.port ||
+              !item.username || !item.password) continue;
+          const port = Number(item.port);
+          if (!Number.isInteger(port) || port < 1 || port > 65535) continue;
+          proxies.push({
+            host: String(item.proxy_address),
+            port: String(port),
+            username: String(item.username),
+            password: String(item.password),
+          });
+        }
+        pageUrl = data.next ? new URL(data.next) : null;
+      }
+      if (!proxies.length) throw new Error('Webshare API returned no usable direct proxies');
+      cachedProxies = proxies;
       cacheExpiresAt = Date.now() + 5 * 60 * 1000;
+      console.info(JSON.stringify({ event: 'gd_relay_webshare_list_loaded', proxy_count: proxies.length, cache_ttl_seconds: 300 }));
       return cachedProxies;
     })().finally(() => { listRequest = null; });
   }
@@ -38,7 +65,7 @@ async function loadProxies() {
 async function fetchUpstream(input, init = {}) {
   const target = new URL(input);
   const startedAt = Date.now();
-  if (!downloadUrl) {
+  if (!webshareApiKey) {
     console.info(JSON.stringify({ event: 'gd_relay_upstream_start', method: init.method || 'GET', host: target.hostname, path: target.pathname, proxy: false }));
     try {
       const response = await fetch(input, init);
@@ -60,13 +87,12 @@ async function fetchUpstream(input, init = {}) {
     agents.set(proxyUrl, agent);
   }
   console.info(JSON.stringify({ event: 'gd_relay_upstream_start', method: init.method || 'GET', host: target.hostname, path: target.pathname, proxy: true, proxy_index: proxyIndex }));
-  const startedAtProxy = Date.now();
   try {
     const response = await fetch(input, { ...init, dispatcher: agent });
-    console.info(JSON.stringify({ event: 'gd_relay_upstream_complete', method: init.method || 'GET', host: target.hostname, path: target.pathname, status: response.status, duration_ms: Date.now() - startedAtProxy, proxy: true, proxy_index: proxyIndex }));
+    console.info(JSON.stringify({ event: 'gd_relay_upstream_complete', method: init.method || 'GET', host: target.hostname, path: target.pathname, status: response.status, duration_ms: Date.now() - startedAt, proxy: true, proxy_index: proxyIndex }));
     return response;
   } catch (error) {
-    console.error(JSON.stringify({ event: 'gd_relay_upstream_error', method: init.method || 'GET', host: target.hostname, path: target.pathname, duration_ms: Date.now() - startedAtProxy, proxy: true, proxy_index: proxyIndex, error: error.message }));
+    console.error(JSON.stringify({ event: 'gd_relay_upstream_error', method: init.method || 'GET', host: target.hostname, path: target.pathname, duration_ms: Date.now() - startedAt, proxy: true, proxy_index: proxyIndex, error: error.message }));
     throw error;
   }
 }
