@@ -78,42 +78,84 @@ async function fetchUpstream(input, init = {}) {
     }
   }
   const proxies = await loadProxies();
-  const proxyIndex = nextProxy++ % proxies.length;
-  const proxy = proxies[proxyIndex];
-  const proxyUrl = 'http://' + encodeURIComponent(proxy.username) + ':' +
-    encodeURIComponent(proxy.password) + '@' + proxy.host + ':' + proxy.port;
-  let agent = agents.get(proxyUrl);
-  if (!agent) {
-    agent = new ProxyAgent(proxyUrl);
-    agents.set(proxyUrl, agent);
-  }
-  console.info(JSON.stringify({ event: 'gd_relay_upstream_start', method: init.method || 'GET', host: target.hostname, path: target.pathname, proxy: true, proxy_index: proxyIndex }));
-  try {
-    // Use undici's fetch with undici's ProxyAgent. Mixing this dispatcher with
-    // Node's global fetch can fail on newer Node runtimes due to incompatible
-    // internal dispatcher handler interfaces.
-    const response = await undiciFetch(input, { ...init, dispatcher: agent });
-    console.info(JSON.stringify({ event: 'gd_relay_upstream_complete', method: init.method || 'GET', host: target.hostname, path: target.pathname, status: response.status, duration_ms: Date.now() - startedAt, proxy: true, proxy_index: proxyIndex }));
-    return response;
-  } catch (error) {
-    const cause = error?.cause;
-    console.error(JSON.stringify({
-      event: 'gd_relay_upstream_error',
+  // Retry only transport-level failures (for example, a proxy connection failing).
+  // HTTP responses, including 4xx/5xx, are returned as-is and are never retried.
+  const maxAttempts = Math.min(3, proxies.length);
+  let lastError;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const proxyIndex = nextProxy++ % proxies.length;
+    const proxy = proxies[proxyIndex];
+    const proxyUrl = 'http://' + encodeURIComponent(proxy.username) + ':' +
+      encodeURIComponent(proxy.password) + '@' + proxy.host + ':' + proxy.port;
+    let agent = agents.get(proxyUrl);
+    if (!agent) {
+      agent = new ProxyAgent(proxyUrl);
+      agents.set(proxyUrl, agent);
+    }
+
+    console.info(JSON.stringify({
+      event: attempt === 1 ? 'gd_relay_upstream_start' : 'gd_relay_upstream_retry',
       method: init.method || 'GET',
       host: target.hostname,
       path: target.pathname,
-      duration_ms: Date.now() - startedAt,
       proxy: true,
       proxy_index: proxyIndex,
-      error_name: error?.name || null,
-      error_code: error?.code || null,
-      cause_name: cause?.name || null,
-      cause_code: cause?.code || null,
-      cause_message: typeof cause?.message === 'string' ? cause.message.slice(0, 300) : null,
-      error: error?.message || 'Unknown fetch error',
+      attempt,
+      max_attempts: maxAttempts,
     }));
-    throw error;
+
+    try {
+      // Use undici's fetch with undici's ProxyAgent. Mixing this dispatcher with
+      // Node's global fetch can fail on newer Node runtimes due to incompatible
+      // internal dispatcher handler interfaces.
+      const response = await undiciFetch(input, { ...init, dispatcher: agent });
+      console.info(JSON.stringify({
+        event: 'gd_relay_upstream_complete',
+        method: init.method || 'GET',
+        host: target.hostname,
+        path: target.pathname,
+        status: response.status,
+        duration_ms: Date.now() - startedAt,
+        proxy: true,
+        proxy_index: proxyIndex,
+        attempt,
+      }));
+      return response;
+    } catch (error) {
+      lastError = error;
+      const cause = error?.cause;
+      console.error(JSON.stringify({
+        event: 'gd_relay_upstream_error',
+        method: init.method || 'GET',
+        host: target.hostname,
+        path: target.pathname,
+        duration_ms: Date.now() - startedAt,
+        proxy: true,
+        proxy_index: proxyIndex,
+        attempt,
+        max_attempts: maxAttempts,
+        error_name: error?.name || null,
+        error_code: error?.code || null,
+        cause_name: cause?.name || null,
+        cause_code: cause?.code || null,
+        cause_message: typeof cause?.message === 'string' ? cause.message.slice(0, 300) : null,
+        error: error?.message || 'Unknown fetch error',
+      }));
+      if (attempt < maxAttempts) {
+        console.warn(JSON.stringify({
+          event: 'gd_relay_upstream_retry_scheduled',
+          method: init.method || 'GET',
+          host: target.hostname,
+          path: target.pathname,
+          failed_proxy_index: proxyIndex,
+          next_attempt: attempt + 1,
+        }));
+      }
+    }
   }
+
+  throw lastError || new Error('All configured proxy connection attempts failed');
 }
 
 const relay = createRelay(fetchUpstream);
