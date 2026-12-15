@@ -1,5 +1,5 @@
 // Vercel-hosted GD relay. Webshare credentials are read only from Vercel env vars.
-import { ProxyAgent } from 'undici';
+import { fetch as undiciFetch, ProxyAgent } from 'undici';
 import { createRelay } from '../gd-relay-worker/worker.mjs';
 
 const webshareApiKey = process.env.WEBSHARE_API_KEY;
@@ -89,7 +89,10 @@ async function fetchUpstream(input, init = {}) {
   }
   console.info(JSON.stringify({ event: 'gd_relay_upstream_start', method: init.method || 'GET', host: target.hostname, path: target.pathname, proxy: true, proxy_index: proxyIndex }));
   try {
-    const response = await fetch(input, { ...init, dispatcher: agent });
+    // Use undici's fetch with undici's ProxyAgent. Mixing this dispatcher with
+    // Node's global fetch can fail on newer Node runtimes due to incompatible
+    // internal dispatcher handler interfaces.
+    const response = await undiciFetch(input, { ...init, dispatcher: agent });
     console.info(JSON.stringify({ event: 'gd_relay_upstream_complete', method: init.method || 'GET', host: target.hostname, path: target.pathname, status: response.status, duration_ms: Date.now() - startedAt, proxy: true, proxy_index: proxyIndex }));
     return response;
   } catch (error) {
