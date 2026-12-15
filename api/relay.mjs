@@ -36,9 +36,22 @@ async function loadProxies() {
 }
 
 async function fetchUpstream(input, init = {}) {
-  if (!downloadUrl) return fetch(input, init);
+  const target = new URL(input);
+  const startedAt = Date.now();
+  if (!downloadUrl) {
+    console.info(JSON.stringify({ event: 'gd_relay_upstream_start', method: init.method || 'GET', host: target.hostname, path: target.pathname, proxy: false }));
+    try {
+      const response = await fetch(input, init);
+      console.info(JSON.stringify({ event: 'gd_relay_upstream_complete', method: init.method || 'GET', host: target.hostname, path: target.pathname, status: response.status, duration_ms: Date.now() - startedAt, proxy: false }));
+      return response;
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'gd_relay_upstream_error', method: init.method || 'GET', host: target.hostname, path: target.pathname, duration_ms: Date.now() - startedAt, proxy: false, error: error.message }));
+      throw error;
+    }
+  }
   const proxies = await loadProxies();
-  const proxy = proxies[nextProxy++ % proxies.length];
+  const proxyIndex = nextProxy++ % proxies.length;
+  const proxy = proxies[proxyIndex];
   const proxyUrl = 'http://' + encodeURIComponent(proxy.username) + ':' +
     encodeURIComponent(proxy.password) + '@' + proxy.host + ':' + proxy.port;
   let agent = agents.get(proxyUrl);
@@ -46,9 +59,31 @@ async function fetchUpstream(input, init = {}) {
     agent = new ProxyAgent(proxyUrl);
     agents.set(proxyUrl, agent);
   }
-  return fetch(input, { ...init, dispatcher: agent });
+  console.info(JSON.stringify({ event: 'gd_relay_upstream_start', method: init.method || 'GET', host: target.hostname, path: target.pathname, proxy: true, proxy_index: proxyIndex }));
+  const startedAtProxy = Date.now();
+  try {
+    const response = await fetch(input, { ...init, dispatcher: agent });
+    console.info(JSON.stringify({ event: 'gd_relay_upstream_complete', method: init.method || 'GET', host: target.hostname, path: target.pathname, status: response.status, duration_ms: Date.now() - startedAtProxy, proxy: true, proxy_index: proxyIndex }));
+    return response;
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'gd_relay_upstream_error', method: init.method || 'GET', host: target.hostname, path: target.pathname, duration_ms: Date.now() - startedAtProxy, proxy: true, proxy_index: proxyIndex, error: error.message }));
+    throw error;
+  }
 }
 
 const relay = createRelay(fetchUpstream);
-const handle = request => relay.fetch(request);
+const handle = async request => {
+  const startedAt = Date.now();
+  const requestId = crypto.randomUUID();
+  const incoming = new URL(request.url);
+  console.info(JSON.stringify({ event: 'gd_relay_request_start', request_id: requestId, method: request.method, path: incoming.pathname, has_target: incoming.searchParams.has('url') }));
+  try {
+    const response = await relay.fetch(request);
+    console.info(JSON.stringify({ event: 'gd_relay_request_complete', request_id: requestId, method: request.method, status: response.status, duration_ms: Date.now() - startedAt }));
+    return response;
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'gd_relay_request_error', request_id: requestId, method: request.method, duration_ms: Date.now() - startedAt, error: error.message }));
+    throw error;
+  }
+};
 export const GET = handle, POST = handle, OPTIONS = handle;
