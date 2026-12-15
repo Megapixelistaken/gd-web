@@ -58,39 +58,58 @@ function text(status, body) {
 
 export function createRelay(upstreamFetch = fetch) {
   return {
-  async fetch(request) {
-    if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
-    const url = new URL(request.url).searchParams.get('url');
-    if (!url) return text(200, 'gd-relay is running. Use /?url=<encoded URL>.\n');
-    if (!allowed(url)) return text(403, 'gd-relay only forwards Geometry Dash servers\n');
-    let res;
-    try {
-      if (request.method === 'POST') {
-        res = await upstreamFetch(url, {
-          method: 'POST',
-          headers: {'Content-Type': request.headers.get('Content-Type') || 'application/x-www-form-urlencoded', 'User-Agent': ''},
-          body: await request.arrayBuffer(),
-        });
-      } else {
-        const id = songId(url);
-        res = await upstreamFetch(url, {headers: {'User-Agent': ''}, redirect: 'follow'});
-        if (id) {
-          for (const u of await songUrls(id, upstreamFetch)) {
-            res = await upstreamFetch(u, {headers: {'User-Agent': ''}});
-            if (res.ok) break;
+    async fetch(request) {
+      const startedAt = Date.now();
+      const requestId = crypto.randomUUID();
+      const incoming = new URL(request.url);
+      const url = incoming.searchParams.get('url');
+      let target = null;
+      try { if (url) target = new URL(url); } catch {}
+      console.info(JSON.stringify({ event: 'gd_relay_request_start', request_id: requestId, method: request.method, target_host: target?.hostname || null, target_path: target?.pathname || null }));
+
+      if (request.method === 'OPTIONS') {
+        console.info(JSON.stringify({ event: 'gd_relay_request_complete', request_id: requestId, status: 204, duration_ms: Date.now() - startedAt }));
+        return new Response(null, {status: 204, headers: CORS});
+      }
+      if (!url) {
+        console.info(JSON.stringify({ event: 'gd_relay_request_complete', request_id: requestId, status: 200, duration_ms: Date.now() - startedAt }));
+        return text(200, 'gd-relay is running. Use /?url=<encoded URL>.\\n');
+      }
+      if (!allowed(url)) {
+        console.warn(JSON.stringify({ event: 'gd_relay_request_blocked', request_id: requestId, status: 403, target_host: target?.hostname || null }));
+        return text(403, 'gd-relay only forwards Geometry Dash servers\\n');
+      }
+
+      let res;
+      try {
+        if (request.method === 'POST') {
+          res = await upstreamFetch(url, {
+            method: 'POST',
+            headers: {'Content-Type': request.headers.get('Content-Type') || 'application/x-www-form-urlencoded', 'User-Agent': ''},
+            body: await request.arrayBuffer(),
+          });
+        } else {
+          const id = songId(url);
+          res = await upstreamFetch(url, {headers: {'User-Agent': ''}, redirect: 'follow'});
+          if (id) {
+            for (const songUrl of await songUrls(id, upstreamFetch)) {
+              res = await upstreamFetch(songUrl, {headers: {'User-Agent': ''}});
+              if (res.ok) break;
+            }
           }
         }
+      } catch (e) {
+        console.error(JSON.stringify({ event: 'gd_relay_request_error', request_id: requestId, target_host: target?.hostname || null, duration_ms: Date.now() - startedAt, error: e.message }));
+        return text(502, 'upstream error: ' + e.message + '\\n');
       }
-    } catch (e) {
-      return text(502, 'upstream error: ' + e.message + '\n');
-    }
-    const headers = new Headers(CORS);
-    headers.set('Content-Type', res.headers.get('Content-Type') || 'application/octet-stream');
-    const len = res.headers.get('Content-Length');
-    if (len) headers.set('Content-Length', len);
-    return new Response(res.body, {status: res.status, headers});
-  },
+
+      console.info(JSON.stringify({ event: 'gd_relay_request_complete', request_id: requestId, status: res.status, target_host: target?.hostname || null, duration_ms: Date.now() - startedAt }));
+      const headers = new Headers(CORS);
+      headers.set('Content-Type', res.headers.get('Content-Type') || 'application/octet-stream');
+      const len = res.headers.get('Content-Length');
+      if (len) headers.set('Content-Length', len);
+      return new Response(res.body, {status: res.status, headers});
+    },
   };
 }
-
 export default createRelay();
