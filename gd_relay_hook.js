@@ -40,12 +40,63 @@
     return relay;
   }
   var prev = window.fetch;
+
+  // GD's hosted servers block/slow down cloud-hosted relays. Prefer the relay running
+  // on the player's own computer for Boomlings/RobTop requests. The game aborts
+  // requests after 5 seconds, so keep the local health check short.
+  var localRelay = 'http://127.0.0.1:8790';
+  var localRelayAvailable = false;
+  var localRelayCheckedAt = 0;
+  var localRelayCheck = null;
+
+  function checkLocalRelay() {
+    if (localRelayAvailable) return Promise.resolve(true);
+    if (localRelayCheck) return localRelayCheck;
+    if (Date.now() - localRelayCheckedAt < 1500) return Promise.resolve(false);
+
+    localRelayCheckedAt = Date.now();
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 650);
+    localRelayCheck = prev(localRelay + '/', {
+      method: 'GET',
+      mode: 'cors',
+      cache: 'no-store',
+      signal: controller.signal
+    }).then(function (response) {
+      localRelayAvailable = response.ok;
+      if (localRelayAvailable) console.log('[gd-relay] local relay detected; GD server requests will use ' + localRelay);
+      return localRelayAvailable;
+    }).catch(function () {
+      localRelayAvailable = false;
+      return false;
+    }).finally(function () {
+      clearTimeout(timer);
+      localRelayCheck = null;
+    });
+    return localRelayCheck;
+  }
   window.fetch = function (input, init) {
     var u = typeof input === 'string' ? input : (input && input.url) || '';
     var t = target(u);
-    var via = t && relayFor(t);
-    if (!via) return prev.apply(this, arguments);
-    return prev(via + '?url=' + encodeURIComponent(t), init);
+    if (!t) return prev.apply(this, arguments);
+
+    // Explicit ?relay=... remains authoritative. Otherwise use localhost for
+    // Boomlings/RobTop when the player's own relay is running; hosted relays are
+    // retained for songs, Drive and as a fallback when localhost is unavailable.
+    var useLocal = !own && cloudflareRefused(t);
+    if (!useLocal) {
+      var via = relayFor(t);
+      return via ? prev(via + '?url=' + encodeURIComponent(t), init) : prev.apply(this, arguments);
+    }
+
+    return checkLocalRelay().then(function (available) {
+      if (init && init.signal && init.signal.aborted) {
+        throw new DOMException('The operation was aborted.', 'AbortError');
+      }
+      var via = available ? localRelay : (gdRelay || relay);
+      if (!via) return prev.apply(window, [input, init]);
+      return prev(via + '?url=' + encodeURIComponent(t), init);
+    });
   };
   window.__gdRelay = relay;
   console.log('[gd-relay] online requests go through ' + relay);
