@@ -40,11 +40,18 @@ https://you.github.io/your-site/?relay=http://127.0.0.1:8790
 - Not on Cloudflare Workers or other shared cloud IPs: GD's Cloudflare blocks those, which is why the web port's
   relays fail.
 
-## The hosted site's built-in relay
+## The hosted site's built-in relays
 
-The site on Cloudflare Pages has its own relay at `/relay` (`pages-root/functions/relay`, the same code as
-`gd-relay-worker/worker.js`) and uses it by default for song downloads and Google Drive links. GD's own servers
-refuse requests that come from Cloudflare, so levels, searches and accounts still need your own `gd-relay`
-(`?relay=http://127.0.0.1:8790`). Open the site with `?relay=` (empty) to go back to the built-in one.
+The site on Cloudflare Pages uses two hosted relays by default, so online play works with nothing running on your PC:
 
-To publish the site and its relay: `cd pages-root && npx wrangler pages deploy ../webport-site --project-name gd-webport --branch main`
+- GD's own servers (levels, searches, the daily level, accounts) go to `https://gd-web-chi.vercel.app/api/relay`
+  (`api/relay.mjs`, a Vercel Function deployed from the gd-web repo). GD's servers refuse requests from Cloudflare,
+  which is why this one is on Vercel.
+- Song downloads and Google Drive links go to the site's own `/relay` (`pages-root/functions/relay`, a Cloudflare
+  Pages Function).
+
+Both run `gd-relay-worker/worker.mjs`, the same rules as the Rust `gd-relay`. `?relay=<address>` sends everything to
+your own relay instead; `?relay=` (empty) goes back to the built-in ones.
+
+To publish the site and its Cloudflare relay: `cd pages-root && npx wrangler pages deploy ../webport-site --project-name gd-webport --branch main`.
+The Vercel relay updates on every push to the gd-web repo.
