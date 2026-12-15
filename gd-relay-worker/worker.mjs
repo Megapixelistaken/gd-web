@@ -26,10 +26,10 @@ function songId(u) {
 }
 
 // links to try for a song: the one GD's song server gives (field 10), a link rebuilt from the title, GD's CDN mirror
-async function songUrls(id) {
+async function songUrls(id, upstreamFetch) {
   const out = [];
   try {
-    const r = await fetch('https://www.boomlings.com/database/getGJSongInfo.php', {
+    const r = await upstreamFetch('https://www.boomlings.com/database/getGJSongInfo.php', {
       method: 'POST',
       headers: {'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': ''},
       body: `songID=${id}&secret=Wmfd2893gb7`,
@@ -56,7 +56,8 @@ function text(status, body) {
   return new Response(body, {status, headers: {...CORS, 'Content-Type': 'text/plain'}});
 }
 
-export default {
+export function createRelay(upstreamFetch = fetch) {
+  return {
   async fetch(request) {
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
     const url = new URL(request.url).searchParams.get('url');
@@ -65,7 +66,7 @@ export default {
     let res;
     try {
       if (request.method === 'POST') {
-        res = await fetch(url, {
+        res = await upstreamFetch(url, {
           method: 'POST',
           headers: {'Content-Type': request.headers.get('Content-Type') || 'application/x-www-form-urlencoded', 'User-Agent': ''},
           body: await request.arrayBuffer(),
@@ -74,8 +75,8 @@ export default {
         const id = songId(url);
         res = await fetch(url, {headers: {'User-Agent': ''}, redirect: 'follow'});
         if (id) {
-          for (const u of await songUrls(id)) {
-            res = await fetch(u, {headers: {'User-Agent': ''}});
+          for (const u of await songUrls(id, upstreamFetch)) {
+            res = await upstreamFetch(u, {headers: {'User-Agent': ''}});
             if (res.ok) break;
           }
         }
@@ -89,4 +90,7 @@ export default {
     if (len) headers.set('Content-Length', len);
     return new Response(res.body, {status: res.status, headers});
   },
-};
+  };
+}
+
+export default createRelay();
