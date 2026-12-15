@@ -28,8 +28,9 @@ async function loadProxies() {
             !pageUrl.pathname.startsWith('/api/v2/proxy/list/')) {
           throw new Error('Webshare returned an unexpected pagination URL');
         }
+        // Webshare's documented API examples use Authorization only.
         const response = await fetch(pageUrl, {
-          headers: { 'Authorization': 'Token ' + webshareApiKey, 'Accept': 'application/json' },
+          headers: { 'Authorization': 'Token ' + webshareApiKey },
         });
         if (!response.ok) {
           throw new Error('Webshare Proxy List API failed (' + response.status + ')');
