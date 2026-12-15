@@ -2,10 +2,11 @@
  * port's shared relays, which GD's servers block. Loaded last so it sees every request first. */
 (function () {
   'use strict';
-  var relay = '';
+  var relay = '', own = false;
   try {
     var q = new URLSearchParams(location.search).get('relay');
     if (q !== null) { if (q) localStorage.setItem('gdRelay', q); else localStorage.removeItem('gdRelay'); }
+    own = !!localStorage.getItem('gdRelay');
     relay = localStorage.getItem('gdRelay') || window.GD_RELAY || '';
   } catch (e) { relay = window.GD_RELAY || ''; }
   if (!relay) return;
@@ -20,11 +21,17 @@
     return under('boomlings.com') || under('robtopgames.org') || under('ngfiles.com') || under('newgrounds.com') ||
       h === 'geometrydashfiles.b-cdn.net' || h === 'geometrydashcontent.b-cdn.net';
   }
+  // the site's default relay runs on Cloudflare, which GD's own servers refuse: it only takes songs
+  function cloudflareRefused(t) {
+    try { var h = new URL(t).hostname.toLowerCase(); } catch (e) { return false; }
+    return /(^|\.)(boomlings\.com|robtopgames\.org)$/.test(h);
+  }
   function target(u) {
-    var k = '/__proxy?url=', i = u.indexOf(k);
-    if (i >= 0) { var s = u.slice(i + k.length); try { return decodeURIComponent(s); } catch (e) { return s; } }
-    if (/^https?:\/\//i.test(u)) { try { if (gdHost(new URL(u).hostname)) return u; } catch (e) {} }
-    return null;
+    var k = '/__proxy?url=', i = u.indexOf(k), t = null;
+    if (i >= 0) { var s = u.slice(i + k.length); try { t = decodeURIComponent(s); } catch (e) { t = s; } }
+    else if (/^https?:\/\//i.test(u)) { try { if (gdHost(new URL(u).hostname)) t = u; } catch (e) {} }
+    if (t && !own && cloudflareRefused(t)) return null;
+    return t;
   }
   var prev = window.fetch;
   window.fetch = function (input, init) {

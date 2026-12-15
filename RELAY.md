@@ -39,3 +39,12 @@ https://you.github.io/your-site/?relay=http://127.0.0.1:8790
   HTTPS (for example a reverse proxy like Caddy, or a tunnel) and use that https address.
 - Not on Cloudflare Workers or other shared cloud IPs: GD's Cloudflare blocks those, which is why the web port's
   relays fail.
+
+## The hosted site's built-in relay
+
+The site on Cloudflare Pages has its own relay at `/relay` (`pages-root/functions/relay`, the same code as
+`gd-relay-worker/worker.js`) and uses it by default for song downloads and Google Drive links. GD's own servers
+refuse requests that come from Cloudflare, so levels, searches and accounts still need your own `gd-relay`
+(`?relay=http://127.0.0.1:8790`). Open the site with `?relay=` (empty) to go back to the built-in one.
+
+To publish the site and its relay: `cd pages-root && npx wrangler pages deploy ../webport-site --project-name gd-webport --branch main`

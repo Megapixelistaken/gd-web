@@ -1,0 +1,92 @@
+// gd-relay as a Cloudflare Worker: the same rules as the Rust gd-relay (src/main.rs in gd-relay).
+// GET/POST /?url=<encoded URL> forwards to Geometry Dash's servers (and Google Drive, for a zip of your own game
+// files) and adds the headers browsers need. Any other host is refused, so it is not an open proxy.
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': '*',
+  'Access-Control-Allow-Private-Network': 'true',
+  'Access-Control-Expose-Headers': 'Content-Length, Content-Type',
+};
+
+function allowed(u) {
+  let h;
+  try { h = new URL(u).hostname.toLowerCase(); } catch { return false; }
+  const under = (d) => h === d || h.endsWith('.' + d);
+  return under('boomlings.com') || under('robtopgames.org') || under('ngfiles.com') || under('newgrounds.com')
+    || h === 'geometrydashfiles.b-cdn.net' || h === 'geometrydashcontent.b-cdn.net'
+    || h === 'drive.google.com' || h === 'drive.usercontent.google.com' || h.endsWith('.googleusercontent.com');
+}
+
+// newgrounds.com/audio/download/<id> refuses non-browser clients; returns the song id for that route
+function songId(u) {
+  const m = u.match(/^https?:\/\/(?:www\.)?newgrounds\.com\/audio\/download\/(\d+)/);
+  return m ? m[1] : null;
+}
+
+// links to try for a song: the one GD's song server gives (field 10), a link rebuilt from the title, GD's CDN mirror
+async function songUrls(id) {
+  const out = [];
+  try {
+    const r = await fetch('https://www.boomlings.com/database/getGJSongInfo.php', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': ''},
+      body: `songID=${id}&secret=Wmfd2893gb7`,
+    });
+    const parts = (await r.text()).split('~|~');
+    let name = '';
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      if (parts[i] === '10' && parts[i + 1]) out.push(decodeURIComponent(parts[i + 1]));
+      if (parts[i] === '2') name = parts[i + 1];
+    }
+    const n = Number(id);
+    if (!out.length && name && n >= 469775) {
+      const clean = name.replace(/ /g, '-').replace(/&/g, 'amp').replace(/</g, 'lt').replace(/>/g, 'gt')
+        .replace(/"/g, 'quot').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 26);
+      if (clean) out.push(`https://audio.ngfiles.com/${n - n % 1000}/${n}_${clean}.mp3`);
+    }
+  } catch {}
+  const mirror = `https://geometrydashcontent.b-cdn.net/songs/${id}.mp3`;
+  if (!out.includes(mirror)) out.push(mirror);
+  return out;
+}
+
+function text(status, body) {
+  return new Response(body, {status, headers: {...CORS, 'Content-Type': 'text/plain'}});
+}
+
+export default {
+  async fetch(request) {
+    if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
+    const url = new URL(request.url).searchParams.get('url');
+    if (!url) return text(200, 'gd-relay is running. Use /?url=<encoded URL>.\n');
+    if (!allowed(url)) return text(403, 'gd-relay only forwards Geometry Dash servers\n');
+    let res;
+    try {
+      if (request.method === 'POST') {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: {'Content-Type': request.headers.get('Content-Type') || 'application/x-www-form-urlencoded', 'User-Agent': ''},
+          body: await request.arrayBuffer(),
+        });
+      } else {
+        const id = songId(url);
+        res = await fetch(url, {headers: {'User-Agent': ''}, redirect: 'follow'});
+        if (id) {
+          for (const u of await songUrls(id)) {
+            res = await fetch(u, {headers: {'User-Agent': ''}});
+            if (res.ok) break;
+          }
+        }
+      }
+    } catch (e) {
+      return text(502, 'upstream error: ' + e.message + '\n');
+    }
+    const headers = new Headers(CORS);
+    headers.set('Content-Type', res.headers.get('Content-Type') || 'application/octet-stream');
+    const len = res.headers.get('Content-Length');
+    if (len) headers.set('Content-Length', len);
+    return new Response(res.body, {status: res.status, headers});
+  },
+};
