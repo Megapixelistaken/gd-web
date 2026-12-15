@@ -98,23 +98,46 @@
       Module.dataFileDownloads['gd_web.' + (kind === 'data' ? 'data' : 'wasm')] = {loaded: loaded, total: total};
     }
   }
-  async function compressedResponse(entry, signal, attempt) {
-    var cache = await assetCache();
+  async function fetchCached(url, cache, signal, attempt) {
     var r = null;
     if (cache && !attempt) {
-      try { r = await cache.match(entry.url); } catch (e) { r = null; }
+      try { r = await cache.match(url); } catch (e) { r = null; }
     }
     if (!r) {
-      r = await fetch(entry.url, {cache: attempt ? 'reload' : 'force-cache', signal: signal});
-      if (!r.ok) throw new Error(entry.url + ': HTTP ' + r.status);
+      r = await fetch(url, {cache: attempt ? 'reload' : 'force-cache', signal: signal});
+      if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
       if (!r.body) throw new Error('This browser cannot stream game assets.');
       if (cache) {
         // Store the body as transferred; only a complete transfer commits,
         // so a dropped connection never poisons the stored copy.
-        var put = cache.put(entry.url, r.clone());
+        var put = cache.put(url, r.clone());
         if (put && put.catch) put.catch(function () {});
       }
     }
+    return r;
+  }
+  // A file split into parts (hosts such as Cloudflare refuse files over 25 MB) is read as one stream, part after part.
+  async function joinedResponse(urls, cache, signal, attempt) {
+    var i = 0, reader = null;
+    var body = new ReadableStream({
+      pull: async function (ctl) {
+        for (;;) {
+          if (!reader) {
+            if (i >= urls.length) { ctl.close(); return; }
+            reader = (await fetchCached(urls[i++], cache, signal, attempt)).body.getReader();
+          }
+          var x = await reader.read();
+          if (!x.done) { ctl.enqueue(x.value); return; }
+          reader = null;
+        }
+      }
+    });
+    return new Response(body);
+  }
+  async function compressedResponse(entry, signal, attempt) {
+    var cache = await assetCache();
+    var r = entry.parts ? await joinedResponse(entry.parts, cache, signal, attempt)
+      : await fetchCached(entry.url, cache, signal, attempt);
     // Explicit .gz paths are ordinary gzip files, not Content-Encoding variants.
     // Hosts which set Content-Encoding already decompress through fetch().
     var body = r.headers.get('Content-Encoding') === 'gzip' ? r.body

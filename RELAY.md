@@ -1,0 +1,41 @@
+# Online play: run your own relay
+
+Browsers can't talk to Geometry Dash's servers directly, so the page needs a relay. The shared relays the web port
+uses are blocked by GD's servers (403 / 429), so online play needs one you run yourself: `gd-relay`.
+
+It only forwards Geometry Dash servers (boomlings.com, GD's CDNs, Newgrounds audio), so it isn't an open proxy.
+Newgrounds song downloads are resolved through GD's own song server, the same way the game does.
+
+## 1. Build and start it
+
+```
+cd gd-relay
+cargo build --release
+./target/release/gd-relay                     # listens on http://127.0.0.1:8790 (this computer only)
+./target/release/gd-relay --listen 0.0.0.0:8790   # also reachable from other devices on your network
+```
+
+## 2. Point the site at it
+
+Either edit `relay.js` before uploading the site:
+
+```
+window.GD_RELAY = "http://127.0.0.1:8790";
+```
+
+or open the site once with `?relay=` and the browser remembers it:
+
+```
+https://you.github.io/your-site/?relay=http://127.0.0.1:8790
+```
+
+`?relay=` with nothing after it switches back to the web port's own relays.
+
+## Where the relay can run
+
+- **On the same computer as the browser** (`http://127.0.0.1:8790`): works from an https site such as GitHub Pages,
+  because browsers treat localhost as safe. Chrome may ask once to allow the site to reach local network devices.
+- **On another machine** (a home server, a VPS): an https site can only call an https relay, so put it behind
+  HTTPS (for example a reverse proxy like Caddy, or a tunnel) and use that https address.
+- Not on Cloudflare Workers or other shared cloud IPs: GD's Cloudflare blocks those, which is why the web port's
+  relays fail.

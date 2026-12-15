@@ -1,4 +1,5 @@
-<!DOCTYPE html><html lang="en"><head>
+<!DOCTYPE html><html lang="en"><head><script>/* ?mute: no sound at all (every audio context the page makes stays suspended) */
+(function(){try{if(!/[?&]mute(=|&|$)/.test(location.search))return;[window.AudioContext,window.webkitAudioContext].forEach(function(C){if(!C)return;var r=C.prototype.resume;C.prototype.resume=function(){return Promise.resolve();};});var O=window.AudioContext;if(O){var M=function(a){var c=new O(a);try{c.suspend();}catch(e){}(window.__gdMutedCtx=window.__gdMutedCtx||[]).push(c);return c;};M.prototype=O.prototype;window.AudioContext=M;if(window.webkitAudioContext)window.webkitAudioContext=M;}}catch(e){}})();</script>
 
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://raw.githubusercontent.com"><script async src="https://www.googletagmanager.com/gtag/js?id=G-8K9SYB8360"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-8K9SYB8360');</script><base href="./">
 <script>
@@ -132,7 +133,7 @@ try{var sc400Observer=new MutationObserver(function(ms){ms.forEach(function(m){v
 'use strict';
 var WISP='wss://cyberacademy.forwarder-soft.com/wisp/';
 var clientPromise=null;
-function eligible(url){try{var h=new URL(url,document.baseURI).hostname.toLowerCase();/* Route RobTop game API traffic through the configured HTTP proxy fallback layer. WISP's XHR error path falls back to the original cross-origin URL, which browsers block. Keep WISP for song/content hosts. */if(h==='boomlings.com'||h.endsWith('.boomlings.com')||h==='robtopgames.org'||h.endsWith('.robtopgames.org'))return false;return h==='ngfiles.com'||h.endsWith('.ngfiles.com')||h==='newgrounds.com'||h.endsWith('.newgrounds.com')||h==='geometrydashfiles.b-cdn.net'||h==='geometrydashcontent.b-cdn.net';}catch(e){return false;}}
+function eligible(url){try{var h=new URL(url,document.baseURI).hostname.toLowerCase();return h==='boomlings.com'||h.endsWith('.boomlings.com')||h==='robtopgames.org'||h.endsWith('.robtopgames.org')||h==='ngfiles.com'||h.endsWith('.ngfiles.com')||h==='newgrounds.com'||h.endsWith('.newgrounds.com')||h==='geometrydashfiles.b-cdn.net'||h==='geometrydashcontent.b-cdn.net';}catch(e){return false;}}
 function timeout(p,ms,label){var t;return Promise.race([p,new Promise(function(_,rej){t=setTimeout(function(){rej(new TypeError(label+' timed out'));},ms);})]).finally(function(){clearTimeout(t);});}
 function headerObj(h){var x={};try{if(h instanceof Headers)h.forEach(function(v,k){x[k]=v;});else if(Array.isArray(h))for(var i=0;i<h.length;i++)x[h[i][0]]=h[i][1];else if(h)for(var k in h)x[k]=h[k];}catch(e){}x['User-Agent']=' ';if(!x.Accept&&!x.accept)x.Accept='*/*';return x;}
 function headerPairs(h){var o=headerObj(h),a=[];for(var k in o)a.push([k,o[k]]);return a;}
@@ -172,7 +173,7 @@ window.__gdProxyBase=window.__gdProxyBases[0];
 window.__gdAccountProxyBases=["https://boomlings.hostless.app/?url=","https://boomlings-navy.vercel.app/?url=","https://boomlings.ale7208.workers.dev/?url=","https://boomlings.ale728.workers.dev/?url=","https://boomlings.ale720.workers.dev/?url="];
 window.__gdProxyPass=["googletagmanager","cloudflareinsights","jsdelivr","raw.githubusercontent.com","gstatic","googleapis","corsfix","corsproxy","allorigins","workers.dev","google-analytics","analytics.google","doubleclick"];
 window.__gdRawFallbackState={jsdelivrFailures:0,preferRaw:false};
-function __gdToRawUrl(u){try{var url=new URL(u,document.baseURI);var path=null;if(url.hostname==='cdn.jsdelivr.net'&&url.pathname.startsWith('/gh/Ale7208/geometry-dash-wasm/')){path=url.pathname.slice('/gh/Ale7208/geometry-dash-wasm/'.length);}else if(url.hostname===location.hostname&&url.origin===location.origin){path=url.pathname.charAt(0)==='/'?url.pathname.slice(1):url.pathname;if(!path||path==='index.html'||path==='gd_assets.json'||path==='sw.js')return null;}if(path)return 'https://raw.githubusercontent.com/Ale7208/geometry-dash-wasm/main/'+path;}catch(e){}return null;}
+function __gdToRawUrl(u){try{var url=new URL(u,document.baseURI);if(url.hostname==='cdn.jsdelivr.net'&&url.pathname.startsWith('/gh/Ale7208/geometry-dash-wasm/')){var path=url.pathname.slice('/gh/Ale7208/geometry-dash-wasm/'.length);return 'https://raw.githubusercontent.com/Ale7208/geometry-dash-wasm/main/'+path;}}catch(e){}return null;}
 function __gdIsRetryableResponse(r){if(!r)return true;var st=r.status;return st===0||st===403||st===404||st===429||(st>=500&&st<600);}
 async function __gdFetchWithRawFallback(originalUrl,init,attemptedRaw){var rawUrl=__gdToRawUrl(originalUrl);var state=window.__gdRawFallbackState;var useRawFirst=state.preferRaw&&rawUrl;var lastErr=null;var jsdFailed=false;if(useRawFirst&&!attemptedRaw){try{var r=await fetch(rawUrl,init);if(r.ok)return r;attemptedRaw=true;lastErr=null;}catch(e){if(e&&e.name==='AbortError')throw e;lastErr=e;attemptedRaw=true;}}try{var r=await fetch(originalUrl,init);if(r.ok){state.jsdelivrFailures=0;state.preferRaw=false;return r;}jsdFailed=true;lastErr=null;}catch(e){if(e&&e.name==='AbortError')throw e;jsdFailed=true;lastErr=e;}var retryable=lastErr!==null||__gdIsRetryableResponse(r)||!r.body;if(retryable&&rawUrl&&!attemptedRaw){var rawName=originalUrl;try{rawName=originalUrl.split('/').pop();}catch(e){}gdLogSafe('retrying from raw github user content: '+rawName);try{var r2=await fetch(rawUrl,init);if(r2.ok){if(jsdFailed){state.jsdelivrFailures++;if(state.jsdelivrFailures>=3)state.preferRaw=true;}return r2;}state.jsdelivrFailures++;if(state.jsdelivrFailures>=3)state.preferRaw=true;lastErr=null;}catch(e){if(e&&e.name==='AbortError')throw e;state.jsdelivrFailures++;if(state.jsdelivrFailures>=3)state.preferRaw=true;lastErr=e;}}else if(!retryable){state.jsdelivrFailures=0;state.preferRaw=false;}else{state.jsdelivrFailures++;if(state.jsdelivrFailures>=3)state.preferRaw=true;}if(lastErr)throw lastErr;return r;}
 window.__gdProxyTarget=function(u){var k="/__proxy?url=";if(typeof u!=="string")return null;for(var b=0;b<window.__gdProxyBases.length;b++)if(u.indexOf(window.__gdProxyBases[b])===0)return null;var i=u.indexOf(k);if(i>=0){if(i>0){try{var o=new URL(u.slice(0,i)).origin;if(o!==location.origin&&o!==new URL(document.baseURI).origin)return null;}catch(e){return null;}}var s=u.slice(i+k.length);try{return decodeURIComponent(s);}catch(e){return s;}}if(/^https?:\/\//i.test(u)){try{var w=new URL(u);if(w.origin===location.origin)return null;for(var p=0;p<window.__gdProxyPass.length;p++)if(w.hostname.indexOf(window.__gdProxyPass[p])>=0)return null;return u;}catch(e){return null;}}return null;};
@@ -748,7 +749,7 @@ window.gdLoadFrameDone=gdLoadFrameDone;
 phaseStart(0);
 ensureTimer();
 })();
-</script><div id="errOverlay" role="alert"></div><div id="app"><div id="stage"><canvas id="canvas" width="1920" height="1080"></canvas></div><div id="midbar"><div id="bars"><div class="abrow"><span class="ablabel" id="wasmLabel">WASM</span><div class="abtrack"><div class="abfill" id="wasmFill"></div></div><span class="abpct" id="wasmPct">0%</span></div><div class="abrow"><span class="ablabel" id="dataLabel">DATA</span><div class="abtrack"><div class="abfill" id="dataFill"></div></div><span class="abpct" id="dataPct">0%</span></div></div><div id="bootbars"><div class="abtrack"><div class="abfill" id="bootFill"></div></div><span class="abpct" id="bootPct">0%</span></div><div id="fps"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.2" y="2" width="13.6" height="9" rx="1.6" fill="none" stroke="#888" stroke-width="1.4"/><rect x="6.5" y="12" width="3" height="2" fill="#888"/><rect x="4.5" y="14.2" width="7" height="1.3" rx="0.6" fill="#888"/></svg><span id="fpsval">-- fps</span></div><span id="perfval" style="font-size:10px" title="Queue delay is event-to-game polling, not total display latency"></span><button id="fsBtn" type="button">Fullscreen</button><button id="saveBtn" type="button" title="Save game progress and local levels">Save progress</button><button id="clearBtn" type="button" title="Delete saved progress and login">Reset progress</button></div><div id="console"></div></div><script>
+</script><div id="errOverlay" role="alert"></div><div id="app"><div id="stage"><canvas id="canvas" width="1920" height="1080"></canvas></div><div id="midbar"><div id="bars"><div class="abrow"><span class="ablabel" id="wasmLabel">WASM</span><div class="abtrack"><div class="abfill" id="wasmFill"></div></div><span class="abpct" id="wasmPct">0%</span></div><div class="abrow"><span class="ablabel" id="dataLabel">DATA</span><div class="abtrack"><div class="abfill" id="dataFill"></div></div><span class="abpct" id="dataPct">0%</span></div></div><div id="bootbars"><div class="abtrack"><div class="abfill" id="bootFill"></div></div><span class="abpct" id="bootPct">0%</span></div><div id="fps"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.2" y="2" width="13.6" height="9" rx="1.6" fill="none" stroke="#888" stroke-width="1.4"/><rect x="6.5" y="12" width="3" height="2" fill="#888"/><rect x="4.5" y="14.2" width="7" height="1.3" rx="0.6" fill="#888"/></svg><span id="fpsval">-- fps</span></div><span id="perfval" style="font-size:10px" title="Queue delay is event-to-game polling, not total display latency"></span><button id="fsBtn" type="button">Fullscreen</button><button id="saveBtn" type="button" title="Save game progress and local levels">Save progress</button><button id="clearBtn" type="button" title="Delete saved progress and login">Reset progress</button></div><div id="console"></div></div><script>(function(){var WASM_URL="payload/wasm-34f34b84d552c98e3e852f36.gz";var f=window.fetch;function fixed(r){return r.clone().json().then(function(j){if(WASM_URL&&j&&j.wasm)j.wasm.url=WASM_URL;return new Response(JSON.stringify(j),{status:200,headers:{"Content-Type":"application/json"}});});}async function fetchWithFallback(url,opts){var rawUrl=null;try{var u=new URL(url,document.baseURI);if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.startsWith('/gh/Ale7208/geometry-dash-wasm/')){var path=u.pathname.slice('/gh/Ale7208/geometry-dash-wasm/'.length);rawUrl='https://raw.githubusercontent.com/Ale7208/geometry-dash-wasm/main/'+path;}}catch(e){}var state=window.__gdRawFallbackState||{jsdelivrFailures:0,preferRaw:false};var useRawFirst=state.preferRaw&&rawUrl;var lastErr=null;var jsdFailed=false;if(useRawFirst){try{var r2=await f(rawUrl,opts);if(r2.ok)return r2;lastErr=null;}catch(e){if(e&&e.name==='AbortError')throw e;lastErr=e;}}try{var r=await f(url,opts);if(r.ok){state.jsdelivrFailures=0;state.preferRaw=false;return r;}jsdFailed=true;lastErr=null;}catch(e){if(e&&e.name==='AbortError')throw e;jsdFailed=true;lastErr=e;}var retryable=lastErr!==null||!r.ok||(r.status===0)||r.status===403||r.status===404||r.status===429||(r.status>=500&&r.status<600);if(retryable&&rawUrl){try{var r2=await f(rawUrl,opts);if(r2.ok){if(jsdFailed){state.jsdelivrFailures++;if(state.jsdelivrFailures>=3)state.preferRaw=true;}return r2;}state.jsdelivrFailures++;if(state.jsdelivrFailures>=3)state.preferRaw=true;lastErr=null;}catch(e){if(e&&e.name==='AbortError')throw e;state.jsdelivrFailures++;if(state.jsdelivrFailures>=3)state.preferRaw=true;lastErr=e;}}else if(!retryable){state.jsdelivrFailures=0;state.preferRaw=false;}else{state.jsdelivrFailures++;if(state.jsdelivrFailures>=3)state.preferRaw=true;}if(lastErr)throw lastErr;return r;}window.fetch=function(i,o){var u=typeof i==='string'?i:(i&&i.url)||'';if(u.indexOf('gd_assets.json')<0)return f.apply(this,arguments);var k=new URL(u,document.baseURI).href.split('?')[0];return fetchWithFallback(u,o).then(function(r){if(!r.ok)return r;return fixed(r).then(function(n){var copy=n.clone();if(window.caches)caches.open('gdwasm-assets').then(function(c){return c.put(k,copy);}).catch(function(){});return n;});}).catch(function(e){if(!window.caches)throw e;return caches.open('gdwasm-assets').then(function(c){return c.match(k);}).then(function(r){if(r)return r;throw e;});});};})();</script><script src="gd_local.js"></script><script>
 (function () {
   'use strict';
   var menuOpen = false;
@@ -968,7 +969,7 @@ ensureTimer();
     var resolution = params.get('res');
     if (resolution === null) resolution = params.get('quality');
     if (resolution === 'medium') resolution = 'med';
-    if (resolution === 'low' || resolution === 'med' || resolution === 'high') return resolution;
+    if (resolution === 'vlow' || resolution === 'low' || resolution === 'med' || resolution === 'high') return resolution;
     return navigator.deviceMemory > 0 && navigator.deviceMemory <= 4 ? 'low' : 'high';
   }
   function currentAntialiasing() {
@@ -1347,10 +1348,10 @@ ensureTimer();
       '<button type="button" data-action="reset">Reset progress</button>' +
       '<button type="button" data-action="cache">Clear cache</button>' +
       '<button type="button" data-action="clear-songs">Clear songs</button>' +
-      '<button type="button" data-action="report-bug">Report bug</button>' +
       '<button type="button" data-action="antialiasing" aria-pressed="' +
         (antialiasingEnabled ? 'true' : 'false') + '">Antialiasing: ' +
         (antialiasingEnabled ? 'On' : 'Off') + '</button>' +
+      '<button type="button" data-action="resolution" data-resolution="vlow">Resolution: Very low (for slow PCs)</button>' +
       '<button type="button" data-action="resolution" data-resolution="low">Resolution: Low</button>' +
       '<button type="button" data-action="resolution" data-resolution="med">Resolution: Medium</button>' +
       '<button type="button" data-action="resolution" data-resolution="high">Resolution: High</button>' +
@@ -1386,8 +1387,6 @@ ensureTimer();
       } else if (action === 'clear-songs') {
         if (confirm('Delete all downloaded songs? Your progress will not be affected.'))
           clearDownloadedSongs();
-      } else if (action === 'report-bug') {
-        reportBug();
       } else if (action === 'antialiasing') {
         var enabled = !currentAntialiasing();
         if (confirm('This will reload the page to apply the antialiasing change. ' +
@@ -1510,7 +1509,28 @@ ensureTimer();
       Module.dataFileDownloads['gd_web.' + (kind === 'data' ? 'data' : 'wasm')] = {loaded: loaded, total: total};
     }
   }
+  // A file split into parts (hosts such as Cloudflare refuse files over 25 MB) is read as one stream, part after part.
+  function joinedParts(entry, signal, attempt) {
+    var i = 0, reader = null, fromCache = true;
+    var body = new ReadableStream({
+      pull: async function (ctl) {
+        for (;;) {
+          if (!reader) {
+            if (i >= entry.parts.length) { ctl.close(); return; }
+            var part = await compressedResponse({url: entry.parts[i++], raw: true}, signal, attempt);
+            fromCache = fromCache && part.gdFromCache;
+            reader = part.body.getReader();
+          }
+          var x = await reader.read();
+          if (!x.done) { ctl.enqueue(x.value); return; }
+          reader = null;
+        }
+      }
+    });
+    return new Response(body.pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': 'application/wasm'}});
+  }
   async function compressedResponse(entry, signal, attempt) {
+    if (entry.parts) return joinedParts(entry, signal, attempt);
     var cache = await assetCache();
     var r = null;
     var fromCache = false;
@@ -1532,7 +1552,7 @@ ensureTimer();
         });
       }
     }
-    var body = r.headers.get('Content-Encoding') === 'gzip' ? r.body
+    var body = entry.raw || r.headers.get('Content-Encoding') === 'gzip' ? r.body
       : r.body.pipeThrough(new DecompressionStream('gzip'));
     var resp = new Response(body, {headers: {'Content-Type': 'application/wasm'}});
     resp.gdFromCache = fromCache;
@@ -1554,6 +1574,7 @@ ensureTimer();
     return /Network error|Failed to read|ERR_|fetch|aborted|stream|stalled|interrupted/i.test(msg);
   }
   async function data(url, expectedSize) {
+    if (window.GDLocal) return GDLocal.loadData(expectedSize, function (l, t) { report('data', l, t); });
     if (typeof DecompressionStream === 'undefined') return rawData(url, expectedSize);
     var m = await manifest();
     if (m.data.size !== expectedSize) throw new Error('Game files belong to different builds. Reload to update.');
@@ -1763,7 +1784,8 @@ var gdCanvas = document.getElementById('canvas');
    level. Resolution keywords map to these sizes: low=1280x720,
    med=1440x810, high=1920x1080. */
 if (gdResParam) {
-var gdResScale = gdResKey === 'low' ? 2 / 3
+var gdResScale = gdResKey === 'vlow' ? 0.5
+: gdResKey === 'low' ? 2 / 3
 : gdResKey === 'med' || gdResKey === 'medium' ? 0.75
 : gdResKey === 'high' ? 1
 : gdResKey === 'auto' || gdResKey === 'default' ? 0
@@ -3628,7 +3650,6 @@ var tips=[
 {text:'The first load is the slowest. After that, the game files are cached.'},
 {text:'Online levels failing? Wait a moment and try again.'},
 
-{text:'Feedback and bug reports are welcome on GitHub (Issues tab):',link:'https://github.com/Ale7208/Geometry-Dash-webport',weight:2},
 {text:'Pro tip: Avoid the pointy triangles.'},
 {text:'Tip: If you think you\'re jumping too early, you\'re probably jumping too early.'},
 {text:'Tip: Don\'t go to Bloodbath after beating Stereo Madness.'},
@@ -3661,10 +3682,7 @@ var tips=[
 {text:'You can paste text into the game with Ctrl+V.'},
 {text:'Reset progress in the Tab menu deletes your save. Export a backup first.'},
 {text:"If your browser asks before closing the page, it's protecting your save."},
-{text:'Questions? Ask in the Q&A section of GitHub Discussions ',link:'https://github.com/Ale7208/Geometry-Dash-webport/discussions/categories/q-a',linkText:'https://github.com/Ale7208/Geometry-Dash-webport/discussions/categories/q-a',inlineLink:true},
-{text:'The official address is gd-webport.pages.dev. Any similar one is a copy made by someone else.'},
-{text:'Port by Bog. Modded by Ale7208.'},
-{text:'You can see my GitHub repositories at ',link:'https://github.com/Ale7208/',linkText:'https://github.com/Ale7208/',after:' I have very few repositories for now, but I may make more webports in the future.',inlineLink:true},
+{text:'Port by Bog. Modded by Megapixel.'},
 {text:'Skill issue detected. Restarting...'},
 {text:'Your next attempt will definitely be the one.'},
 {text:'The spike was innocent. Probably.'},
@@ -3682,7 +3700,6 @@ var tips=[
 {text:'Holding the jump button won\'t solve everything.'},
 {text:'The pause button is not a checkpoint.'},
 {text:'Press Ctrl+W for a surprise!'},
-{text:'You can help this port reach more people by starring the project repository: ',link:'https://github.com/Ale7208/Geometry-Dash-Webport',linkText:'github.com/Ale7208/Geometry-Dash-Webport',inlineLink:true,weight:2},
 {text:"You had one job: Don't hit the spike."},
 {text:"Your death has been recorded. Thank you for your contribution."},
 {text:"The floor is lava. Literally."},
@@ -3700,8 +3717,6 @@ var tips=[
 {text:"Remember: You can jump, but you cannot fly."},
 {text:"If in doubt, blame the hitboxes."},
 {text:"The next attempt has a 100% chance of happening."},
-{text:"Found a bug? Report it on GitHub."},
-{text:"Enjoying the Webport? Leave a star on GitHub!"},
 {text:"Keep your browser updated for the best experience."},
 {text:"Hold down to keep jumping"},
 {text:"Listen to the music to help time your jumps"},
@@ -4157,4 +4172,4 @@ document.addEventListener('pointerdown',firstPointerDown,true);
       navigator.storage.persist().catch(function () {});
     } catch (e) {}
   });
-})();</script></body></html>
+})();</script><script src="relay.js"></script><script src="gd_relay_hook.js"></script></body></html>
