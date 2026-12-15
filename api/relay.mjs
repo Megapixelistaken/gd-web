@@ -93,7 +93,22 @@ async function fetchUpstream(input, init = {}) {
     console.info(JSON.stringify({ event: 'gd_relay_upstream_complete', method: init.method || 'GET', host: target.hostname, path: target.pathname, status: response.status, duration_ms: Date.now() - startedAt, proxy: true, proxy_index: proxyIndex }));
     return response;
   } catch (error) {
-    console.error(JSON.stringify({ event: 'gd_relay_upstream_error', method: init.method || 'GET', host: target.hostname, path: target.pathname, duration_ms: Date.now() - startedAt, proxy: true, proxy_index: proxyIndex, error: error.message }));
+    const cause = error?.cause;
+    console.error(JSON.stringify({
+      event: 'gd_relay_upstream_error',
+      method: init.method || 'GET',
+      host: target.hostname,
+      path: target.pathname,
+      duration_ms: Date.now() - startedAt,
+      proxy: true,
+      proxy_index: proxyIndex,
+      error_name: error?.name || null,
+      error_code: error?.code || null,
+      cause_name: cause?.name || null,
+      cause_code: cause?.code || null,
+      cause_message: typeof cause?.message === 'string' ? cause.message.slice(0, 300) : null,
+      error: error?.message || 'Unknown fetch error',
+    }));
     throw error;
   }
 }
