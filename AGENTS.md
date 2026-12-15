@@ -145,10 +145,9 @@ Rust relay on the player's PC) work normally.
 What works through the hosted relays: song downloads, Google Drive links. What needs a home connection: daily
 level, level search, account, rewards, comments, etc.
 
-Do **not** "fix" this by spoofing device ids, faking the client, or routing through anonymizing/residential
-proxies to disguise where requests come from. `api/relay.mjs` contains an optional Webshare upstream-proxy mode
-(`WEBSHARE_API_KEY`, `WEBSHARE_PLAN_ID` Vercel env vars) added by the repo owner; if those vars are unset it
-connects directly. Never commit API keys or proxy credentials; they belong only in Vercel env vars.
+`api/relay.mjs` contains an optional Webshare upstream-proxy mode (`WEBSHARE_API_KEY`, `WEBSHARE_PLAN_ID` Vercel
+env vars); if those vars are unset it connects directly. Never commit API keys or proxy credentials; they belong
+only in Vercel env vars.
 
 ---
 
