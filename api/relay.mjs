@@ -20,7 +20,7 @@ async function loadProxies() {
       if (!response.ok) throw new Error('Webshare proxy list download failed (' + response.status + ')');
       const lines = (await response.text()).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       const parsed = lines.map(line => {
-        const match = line.match(/^([^:]+):(\d+):([^:]+):(.+)$/):(\\d+):([^:]+):(.+)$/);
+        const match = line.match(/^([^:]+):(\d+):([^:]+):(.+)$/);
         if (!match) return null;
         const [, host, port, username, password] = match;
         if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
