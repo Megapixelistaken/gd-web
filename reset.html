@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reset everything</title>
+<!-- Wipes everything this site keeps in the browser: saves, backups, the player's game files (picked folder,
+     zip or link), Geode mode's files and saves, downloaded songs, cached game chunks, settings and the
+     offline service worker. It runs on its own page so the game has nothing open while it deletes.
+     Opened from the tools menu (Storage > Reset everything); visiting reset.html directly also works. -->
+<style>
+html,body{margin:0;height:100%;background:#001233;color:#e6f2ff;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:grid;place-items:center;padding:16px;box-sizing:border-box}
+main{width:min(440px,100%);padding:20px 22px;background:rgba(0,30,82,.97);border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 3px #001a47,0 16px 40px rgba(0,10,40,.5)}
+h1{margin:0 0 10px;font-size:22px;color:#fff}
+p{margin:0 0 12px}
+ul{list-style:none;margin:0 0 14px;padding:0}
+li{padding:3px 0;color:#bcd8f5}
+li.ok::before{content:"\2713  ";color:#9cf27a}
+li.bad{color:#ffb4a8}li.bad::before{content:"\2715  "}
+li.run::before{content:"\2026  "}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button,a.btn{appearance:none;min-height:38px;padding:8px 16px;border:2px solid #fff;border-radius:999px;background:rgba(0,26,71,.7);color:#fff;font:600 15px/1.1 system-ui,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 3px 0 #001a47;display:inline-flex;align-items:center}
+button:hover,a.btn:hover{background:#003c9c}
+button.danger{border-color:#ffb4a8;color:#ffd2ca}button.danger:hover{background:#7a1d16}
+button:focus-visible,a.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Reset everything?</h1>
+  <p id="lead">This deletes everything this site keeps in your browser: your progress and its backups, the Geometry Dash
+    files you picked or linked, Geode mode's files and saves, downloaded songs, the cached game and your settings.
+    It cannot be undone. Export your progress first (Tools &gt; Export) if you want to keep it.</p>
+  <p id="tabs">Close every other tab of this site first, or some data may stay behind.</p>
+  <ul id="steps" hidden></ul>
+  <div class="row">
+    <button id="go" class="danger" type="button">Delete everything</button>
+    <a id="back" class="btn" href="./">Cancel</a>
+  </div>
+</main>
+<script>
+(function () {
+  // keep ?mute and other display flags on the way back, but not ?files= (it would load the files right back in)
+  var q = new URLSearchParams(location.search);
+  q.delete('files');
+  var back = './' + (q.toString() ? '?' + q.toString().replace(/=(&|$)/g, '$1') : '');
+  var backEl = document.getElementById('back');
+  backEl.href = back;
+
+  var steps = document.getElementById('steps');
+  function step(label) {
+    var li = document.createElement('li');
+    li.className = 'run'; li.textContent = label;
+    steps.appendChild(li);
+    return {
+      ok: function (text) { li.className = 'ok'; if (text) li.textContent = text; },
+      bad: function (text) { li.className = 'bad'; li.textContent = text; }
+    };
+  }
+  function within(ms, p) {
+    return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('timeout')); }, ms); })]);
+  }
+
+  async function serviceWorkers() {
+    if (!navigator.serviceWorker || !navigator.serviceWorker.getRegistrations) return 0;
+    var regs = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(regs.map(function (r) { return r.unregister(); }));
+    return regs.length;
+  }
+  async function cacheStorage() {
+    if (!window.caches) return 0;
+    var names = await caches.keys();
+    await Promise.all(names.map(function (n) { return caches.delete(n); }));
+    return names.length;
+  }
+  function deleteDb(name) {
+    return new Promise(function (yes, no) {
+      var r = indexedDB.deleteDatabase(name), blocked = false, t;
+      r.onsuccess = function () { clearTimeout(t); yes(); };
+      r.onerror = function () { clearTimeout(t); no(r.error || new Error(name)); };
+      // another tab still has it open; the delete finishes once that tab closes
+      r.onblocked = function () { blocked = true; t = setTimeout(function () { no(new Error('blocked')); }, 4000); };
+    });
+  }
+  async function databases() {
+    var names = ['gdwasm_saves', 'gdwasm_backup'];
+    if (indexedDB.databases) {
+      (await indexedDB.databases()).forEach(function (d) { if (d.name && names.indexOf(d.name) < 0) names.push(d.name); });
+    }
+    var failed = [], blocked = false;
+    for (var i = 0; i < names.length; i++) {
+      try { await deleteDb(names[i]); } catch (e) { failed.push(names[i]); if (e && e.message === 'blocked') blocked = true; }
+    }
+    if (failed.length) throw new Error(blocked ? 'blocked' : failed.join(', '));
+    return names.length;
+  }
+  async function fileStorage() {
+    if (!navigator.storage || !navigator.storage.getDirectory) return 0;
+    var root = await navigator.storage.getDirectory(), names = [], failed = [];
+    for await (var key of root.keys()) names.push(key);
+    for (var i = 0; i < names.length; i++) {
+      try { await root.removeEntry(names[i], { recursive: true }); } catch (e) { failed.push(e); }
+    }
+    // a file another tab has open refuses to go (NoModificationAllowedError / InvalidStateError)
+    if (failed.length) throw new Error(failed.some(function (e) { return /NoModification|InvalidState/.test(e && e.name); }) ? 'blocked' : 'failed');
+    return names.length;
+  }
+  function webStorage() {
+    var n = 0;
+    try { n += localStorage.length; localStorage.clear(); } catch (e) {}
+    try { n += sessionStorage.length; sessionStorage.clear(); } catch (e) {}
+    document.cookie.split(';').forEach(function (c) {
+      var name = c.split('=')[0].trim();
+      if (!name) return;
+      n++;
+      ['/', location.pathname.replace(/[^/]*$/, '')].forEach(function (p) {
+        document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=' + p;
+      });
+    });
+    return n;
+  }
+
+  async function run(label, fn, ms) {
+    var s = step(label);
+    try { await within(ms || 20000, Promise.resolve().then(fn)); s.ok(); return true; }
+    catch (e) {
+      s.bad(label + ': ' + (e && /^(blocked|timeout)$/.test(e.message) ? 'still in use by another tab' : 'failed'));
+      console.warn('[reset]', label, e);
+      return false;
+    }
+  }
+
+  document.getElementById('go').onclick = async function () {
+    var go = this;
+    go.hidden = true; backEl.hidden = true;
+    document.getElementById('title').textContent = 'Deleting…';
+    document.getElementById('lead').hidden = true;
+    document.getElementById('tabs').hidden = true;
+    steps.hidden = false;
+    steps.textContent = '';
+    var all = true;
+    all = await run('Offline copy of the page', serviceWorkers) && all;
+    all = await run('Cached game files', cacheStorage) && all;
+    all = await run('Your Geometry Dash files and Geode files', fileStorage, 120000) && all;
+    all = await run('Progress, backups and songs', databases, 30000) && all;
+    all = await run('Settings', webStorage) && all;
+    if (all) {
+      document.getElementById('title').textContent = 'Everything is deleted';
+      backEl.textContent = 'Back to the site';
+    } else {
+      document.getElementById('title').textContent = 'Some data is still there';
+      document.getElementById('tabs').textContent = 'Close every other tab of this site, then try again.';
+      document.getElementById('tabs').hidden = false;
+      go.textContent = 'Try again'; go.hidden = false;
+      backEl.textContent = 'Back to the site';
+    }
+    backEl.hidden = false;
+    backEl.focus();
+  };
+})();
+</script>
+</body>
+</html>
