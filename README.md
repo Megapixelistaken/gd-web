@@ -33,7 +33,7 @@ Keep the zip link private: it is your copy of the game.
 
 ## Slow computers
 
-- Menu (Tab) > **Resolution: Very low** draws the game at 960x540 (Low is 1280x720). This helps most on weak
+- Tools menu (Shift+Tab, or the Tab button on phones) > **Resolution: Very low** draws the game at 960x540 (Low is 1280x720). This helps most on weak
   graphics chips. Computers with 4 GB of memory or less get Low automatically. `?res=0.5` does the same as Very low.
 - Antialiasing is off by default; leave it off.
 - In complex levels, turn on the game's own **Low Detail Mode** (the checkbox on the level's page) where the level

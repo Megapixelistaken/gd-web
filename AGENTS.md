@@ -177,7 +177,7 @@ only in Vercel env vars.
   garbage unless the element (or an ancestor) has `data-noscramble`, or lives in a shadow root that uses
   `font-family: ScSans` (that's what `gd_local.js` does). Only the regular weight exists (sc-500/sc-600 files are
   missing upstream), so force `font-weight: 400`.
-- The tools menu opens with **Shift+Tab** (plain Tab is left to the game, since mod menus usually use it). It is built as an HTML string in `index.html` (`menu.innerHTML = ...`), buttons use `data-action`;
+- The tools menu opens with **Shift+Tab** (plain Tab is left to the game, since mod menus usually use it). On phones, the round `Tab` button at the top left (`#gdTabBtn`) sends Shift+Tab to open and close it; turning the phone sideways makes the next tap enter fullscreen (`gd-landscape-fullscreen`). Both come from upstream. It is built as an HTML string in `index.html` (`menu.innerHTML = ...`), buttons use `data-action`;
   the click handler branches on `action`. Settings that need a restart use `reloadWithParameter(name, value)`
   (it saves first).
 - The loading screen (`#gdLoad` in `index.html`) is plain text under `data-noscramble`, titles in `Lilita One`
